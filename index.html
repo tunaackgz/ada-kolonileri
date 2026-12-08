@@ -83,6 +83,7 @@ h1,h2,h3{font-family:Fredoka,sans-serif;font-weight:600;margin:0}
   <button class="b big ghost" id="btnSolo">Tek başına oyna (botlarla)</button>
   <div id="menuGfx" class="mgfx"></div>
   <p class="small" id="menuNote"></p>
+  <p class="mcredit">Designed By TunaBoy</p>
 </div></div>
 <div id="photobar" class="hidden"><div id="photoDays"></div><span>🌅</span><input type="range" id="photoTime" min="0" max="1000" step="1"><span>🌙</span><button class="b" id="photoExit">Çık (Esc)</button></div>
 
@@ -169,6 +170,8 @@ body.photo #hud,body.photo #toast,body.photo #dice3d{display:none!important}
 .ofr{display:flex;align-items:center;gap:8px;margin-top:6px}.ofr span{flex:1}
 .ofh{font-weight:800}
 .ofres{display:inline-flex;gap:3px;align-items:center;vertical-align:middle}.ofres img{width:22px;height:22px}
+#credit{position:absolute;right:14px;bottom:10px;font:600 12px Fredoka,sans-serif;letter-spacing:.04em;color:rgba(255,255,255,.78);text-shadow:0 1px 3px rgba(0,0,0,.75);pointer-events:none}
+.mcredit{margin:12px 0 0;text-align:center;font:600 13px Fredoka,sans-serif;letter-spacing:.05em;color:var(--muted)}
 #camhint{position:absolute;left:12px;bottom:12px;font-size:12px;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.7);pointer-events:none}
 @media (max-width:1100px){#leftcol{width:250px}#players{width:225px}}
 @media (max-width:860px){
@@ -181,7 +184,7 @@ body.photo #hud,body.photo #toast,body.photo #dice3d{display:none!important}
   #actions{grid-template-columns:repeat(4,1fr)}.ab{min-width:0}
   #devs{max-width:none;flex-direction:row;flex-wrap:wrap}
   .brand{display:none}#hint{font-size:14px}
-  #camhint{display:none}
+  #camhint{display:none}#credit{bottom:auto;top:52px;right:12px;font-size:10px}
   #offerbox{bottom:auto;top:150px}
   #hud.logopen #leftcol{display:flex;position:absolute;top:150px;bottom:auto;left:10px;right:10px}
   #hud.logopen #leftcol{width:auto}#hud.logopen #dicebox{display:none}#hud.logopen #logbox{display:flex;flex:1}
@@ -196,6 +199,7 @@ body.photo #hud,body.photo #toast,body.photo #dice3d{display:none!important}
   </div>
   <div id="offerbox" class="gl"></div>
   <div id="bottom"><div id="hand" class="gl"></div><div id="devs" class="gl"></div><div id="actions" class="gl"></div></div>
+  <div id="credit">Designed By TunaBoy</div>
   <div id="camhint">Sürükle: döndür · Sağ tık / iki parmak: kaydır · Tekerlek: yakınlaş</div>
 </div>
 
