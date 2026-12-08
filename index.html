@@ -2657,9 +2657,17 @@ const DAY_MS = 15 * 60 * 1000;   // bir tam gün–gece döngüsü 15 dakika
 setInterval(() => { if (app.mode === 'game' && gfx.cycle && !document.body.classList.contains('photo')) board3d.setDay(dayFor()); }, 1000);
 const DAYS = [['Sabah', .16], ['Öğle', .4], ['Akşamüstü', .72], ['Gece', .9]];
 if (gfx.q !== board3d.quality()) board3d.setQuality(gfx.q);
+// Seçim önce ekranda işaretlenir; harita yeniden kurulumu (ağır iş) bir sonraki karede yapılır.
+// Eskiden önce harita kuruluyordu, ayrıca oyun içi menü hiç yenilenmiyordu: düğme basılmamış gibi görünüyordu.
 function setGfxQuality(q) {
-  if (q === board3d.quality()) return; gfx.q = q; store.set('ak-q', q); board3d.setQuality(q);
-  if (board3d.board) { board3d.setBoard(board3d.board, true); if (app.mode === 'game' && app.V) board3d.update(app.V, highlights()); }
+  if (q === gfx.q && q === board3d.quality()) return; gfx.q = q; store.set('ak-q', q);
+  if (app.mode === 'menu') renderMenu(); if (ui.modal === 'menu') renderModal();
+  const name = { low: 'Düşük', med: 'Orta', high: 'Yüksek' }[q]; toast(`Grafik kalitesi: ${name} — uygulanıyor…`, 1500);
+  clearTimeout(ui.gfxT);
+  ui.gfxT = setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(() => {
+    if (gfx.q !== q) return; board3d.setQuality(q);
+    if (board3d.board) { board3d.setBoard(board3d.board, true); if (app.mode === 'game' && app.V) board3d.update(app.V, highlights()); }
+  })), 30);
 }
 function dayFor() {
   if (!gfx.cycle) return gfx.time;
@@ -3362,7 +3370,7 @@ $('mbox').addEventListener('click', e => {
 });
 
 setInterval(() => { if (app.mode === 'game') { const mx = board3d.focusMix(); if (mx) mx.night = board3d.night || 0; sfx.ambientMix(mx); } }, 250);
-document.addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (!b) return; if (b.dataset.g === 'q') setGfxQuality(b.dataset.r); if (app.mode === 'menu') renderMenu(); });
+document.addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (!b) return; if (b.dataset.g === 'q') setGfxQuality(b.dataset.r); });
 // Sekme kapanırken bağlantıları hemen kapat ki karşı taraf beklemesin
 window.addEventListener('pagehide', () => { try { save(); } catch (e) { } try { app.net && app.net.close(); } catch (e) { } });
 // ---------- Başlangıç ----------
