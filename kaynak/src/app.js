@@ -85,8 +85,9 @@ const sfx = (() => {
       if (!ok()) return; const sc = quick ? .55 : 1, t = ctx.currentTime + .03;
       for (let x = .08 * sc; x < 1.22 * sc; x += (.05 + Math.random() * .06) * sc) click(t + x, .12 + Math.random() * .12, 1300 + Math.random() * 1100);
       tone(t + 1.5 * sc, 110, .16, .18, 'triangle', 70);
-      [[.03, .4], [.16, .3], [.3, .24], [.48, .18], [.7, .13], [.95, .09], [1.25, .06], [1.55, .04]].forEach(([d, v]) => { const u = t + (1.5 + d * 1.15) * sc; click(u, v, 1700 + Math.random() * 1300); click(u + .03 + Math.random() * .05, v * .7, 1700 + Math.random() * 1300); });
     },
+    // fizikteki her çarpışmada: keçeye düşüş boğuk, tahta duvara çarpma daha tok ve parlak
+    diceHit(v, wall) { if (!ok()) return; const t = ctx.currentTime; if (wall) { click(t, .12 + .4 * v, 900 + Math.random() * 400); tone(t, 210 + Math.random() * 40, .05, .12 * v, 'triangle', 150); } else click(t, .08 + .38 * v, 1500 + Math.random() * 1400); },
     build() { if (!ok()) return; const t = ctx.currentTime; tone(t, 190, .12, .35, 'triangle', 110); click(t, .25, 1200); tone(t + .09, 160, .1, .2, 'triangle', 100); },
     construct() { if (!ok()) return; const t = ctx.currentTime + .3; for (let i = 0; i < 6; i++) { const u = t + i * .22 + Math.random() * .04; tone(u, 240 + Math.random() * 40, .07, .22, 'triangle', 140); click(u, .18, 1500 + Math.random() * 500); } },
     gain() { if (!ok()) return; const t = ctx.currentTime; tone(t, 880, .5, .12); tone(t + .07, 1318, .55, .09); },
@@ -566,7 +567,7 @@ function renderGame() {
 }
 function handleFx(items) {
   const dice = items.find(i => i.k === 'dice'); let delay = 0;
-  if (dice) { if (dice3d) { delay = dice3d.roll(dice.d, app.V && app.V.phase === 'order'); ui.diceHold = performance.now() + delay; setTimeout(() => { ui.diceAnim = true; renderDice(); }, delay); } else ui.diceAnim = true; sfx.dice(app.V && app.V.phase === 'order'); }
+  if (dice) { if (dice3d) { dice3d.onHit = (v, wall) => sfx.diceHit(v, wall); delay = dice3d.roll(dice.d, app.V && app.V.phase === 'order'); ui.diceHold = performance.now() + delay; setTimeout(() => { ui.diceAnim = true; renderDice(); }, delay); } else ui.diceAnim = true; sfx.dice(app.V && app.V.phase === 'order'); }
   const prod = items.filter(i => i.k === 'prod');
   if (prod.length) setTimeout(() => { board3d.produce(prod); if (prod.some(i => i.p === app.mySeat)) setTimeout(() => sfx.gain(), board3d.hauling() ? 2300 : 0); }, delay ? delay + 80 : 0);
   if (items.some(i => i.k === 'build')) { sfx.build(); if (items.some(i => i.k === 'build' && (i.what === 'settlement' || i.what === 'city'))) sfx.construct(); }

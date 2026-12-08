@@ -1195,7 +1195,7 @@ class Dice3D {
     const r = this.r = new THREE.WebGLRenderer({ canvas: cv, alpha: true, antialias: true });
     r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
     r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.ACESFilmicToneMapping;
-    const sc = this.sc = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(30, 1, .1, 100); this.cam.position.set(0, 10.2, 7.4); this.cam.lookAt(0, 0, 2.05);
+    const sc = this.sc = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(30, 1, .1, 100); this.cam.position.set(0, 10.2, 7.2); this.cam.lookAt(0, 0, 1.72);
     sc.add(new THREE.HemisphereLight(0xffffff, 0x887766, 1.5));
     const dl = new THREE.DirectionalLight(0xfff3e0, 2.4); dl.position.set(-3, 9, 4); dl.castShadow = true; dl.shadow.mapSize.set(1024, 1024);
     Object.assign(dl.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6 }); sc.add(dl);
@@ -1235,7 +1235,7 @@ class Dice3D {
   }
   fit() {
     const w = this.box.clientWidth, h = this.box.clientHeight; if (!w || !h) return;
-    this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.fov = w / h < 1.4 ? 27 : 23.5; this.cam.updateProjectionMatrix();
+    this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.fov = w / h < 1.4 ? 29 : 25.5; this.cam.updateProjectionMatrix();
     if (!this.rolling) this.render();
   }
   render() { if (this.box.clientWidth) this.r.render(this.sc, this.cam); }
@@ -1251,42 +1251,88 @@ class Dice3D {
     this.cup.visible = true; this.cup.position.copy(this.CB); this.cup.rotation.set(0, 0, 0); this.cupM.opacity = this.bandM.opacity = 1;
     this.render();
   }
-  // Kupada sallanır, tepsiye dökülür, keçenin üstünde yuvarlanıp durur. Sonuç ancak zarlar durunca görünür.
+  // ---- Zar fiziği: iki küp, yerçekimi, köşe temasları (keçe + duvarlar), sürtünme, zar–zar çarpışması ----
+  // Önce tüm atış hızlıca hesaplanır (kareler kaydedilir), sonra oynatılır. Gelmesi gereken sayı için
+  // zarın yüzleri gövdeye göre yeniden döndürülür: küp simetrik olduğu için hareket hiç değişmez.
+  simulate(quick) {
+    const H = .36, IM = 1, II = 1 / (1 * (.72 * .72) / 6), g = 24, DT = 1 / 240;
+    const planes = [[0, 1, 0, 0, .5, .32], [1, 0, 0, -3.1, .6, .25], [-1, 0, 0, -3.1, .6, .25], [0, 0, 1, .2, .6, .25], [0, 0, -1, -3.7, .6, .25]]; // n, d (n·p ≥ d), e, mu
+    const C = []; for (const x of [-H, H]) for (const y of [-H, H]) for (const z of [-H, H]) C.push(new THREE.Vector3(x, y, z));
+    const V3 = () => new THREE.Vector3(), r = V3(), pw = V3(), vp = V3(), n = V3(), tmp = V3(), t = V3(), rxn = V3();
+    const mouth = new THREE.Vector3(1.25, 1.05, 1.95);
+    const B = [0, 1].map(i => {
+      const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.random() * 6, Math.random() * 6, Math.random() * 6));
+      return { p: mouth.clone().add(new THREE.Vector3(i * .12, i * .25, (i - .5) * .7)), v: new THREE.Vector3(-(3.6 + Math.random() * 3.2), 1.2 + Math.random() * 1.2, (Math.random() - .5) * 3 + (i - .5) * 1),
+        q, w: new THREE.Vector3((Math.random() - .5) * 22, (Math.random() - .5) * 14, (Math.random() - .5) * 22), rest: 0 };
+    });
+    const frames = [], hits = []; let time = 0, still = 0, lastHit = [-1, -1];
+    const applyImp = (b, rr, J) => { b.v.addScaledVector(J, IM); b.w.add(tmp.crossVectors(rr, J).multiplyScalar(II)); };
+    for (let step = 0; step < 240 * 7; step++) {
+      for (const [bi, b] of B.entries()) {
+        b.v.y -= g * DT; b.p.addScaledVector(b.v, DT);
+        const wl = b.w.length(); if (wl > 1e-6) b.q.premultiply(new THREE.Quaternion().setFromAxisAngle(tmp.copy(b.w).divideScalar(wl), wl * DT)).normalize();
+        let touching = false;
+        for (const [nx, ny, nz, d, e, mu] of planes) {
+          n.set(nx, ny, nz); let maxPen = 0;
+          for (const c of C) {
+            r.copy(c).applyQuaternion(b.q); pw.copy(b.p).add(r); const pen = d - n.dot(pw); if (pen <= 0) continue;
+            touching = touching || ny === 1; maxPen = Math.max(maxPen, pen);
+            vp.copy(b.w).cross(r).add(b.v); const vn = vp.dot(n); if (vn >= 0) continue;
+            rxn.crossVectors(r, n); const k = IM + II * rxn.lengthSq(), ee = -vn > .6 ? e : 0, j = -(1 + ee) * vn / k;
+            applyImp(b, r, tmp.copy(n).multiplyScalar(j));
+            if (-vn > 1.2 && time - lastHit[bi] > .06) { hits.push({ t: time, v: Math.min(1, -vn / 7), wall: ny !== 1 }); lastHit[bi] = time; }
+            vp.copy(b.w).cross(r).add(b.v); t.copy(vp).addScaledVector(n, -vp.dot(n)); const vt = t.length();
+            if (vt > 1e-5) { t.divideScalar(vt); rxn.crossVectors(r, t); const jt = Math.min(vt / (IM + II * rxn.lengthSq()), mu * j); applyImp(b, r, t.multiplyScalar(-jt)); }
+          }
+          if (maxPen > 0) b.p.addScaledVector(n, maxPen * .85);
+        }
+        // keçe üstünde yuvarlanma direnci ve hava sönümü
+        b.v.multiplyScalar(touching ? .998 : .9997); b.w.multiplyScalar(touching ? .9955 : .9997);
+      }
+      // zar–zar: küre yaklaşımı
+      const [a, c] = B; tmp.subVectors(c.p, a.p); const dist = tmp.length(), R2 = .78;
+      if (dist < R2 && dist > 1e-4) {
+        n.copy(tmp).divideScalar(dist); const rel = vp.subVectors(c.v, a.v).dot(n);
+        if (rel < 0) { const j = -(1.4) * rel / 2; a.v.addScaledVector(n, -j); c.v.addScaledVector(n, j); a.w.multiplyScalar(.9).add(tmp.set(Math.random() - .5, Math.random() - .5, Math.random() - .5).multiplyScalar(-rel * 2)); if (-rel > 1) hits.push({ t: time, v: Math.min(1, -rel / 6), wall: false }); }
+        const push = (R2 - dist) / 2; a.p.addScaledVector(n, -push); c.p.addScaledVector(n, push);
+      }
+      time += DT;
+      if (step % 4 === 0) frames.push(B.map(b => [b.p.x, b.p.y, b.p.z, b.q.x, b.q.y, b.q.z, b.q.w]));
+      const calm = B.every(b => b.v.length() < .13 && b.w.length() < .25 && b.p.y < H + .02);
+      still = calm ? still + DT : 0; if (still > .25 && time > .8) break;
+    }
+    return { frames, hits, fps: 60, B };
+  }
+  // Kupada sallanır, keçeye dökülür; zarlar gerçekten seker, duvara çarpar, yuvarlanıp durur. Sonuç ancak zarlar durunca görünür.
   roll(vals, quick, onLand) {
     this.fit(); this.rolling = true; this.shown = vals.join();
-    const sc = quick ? .55 : 1, T_SHAKE = 1250 * sc, T_TIP = 1650 * sc, T_REL = 1480 * sc, dur = 3400 * sc;
-    const tk = ++this.token, up = new THREE.Vector3(0, 1, 0), t0 = performance.now(), cup = this.cup, CB = this.CB;
-    const ang = 1.95, mouth = new THREE.Vector3(CB.x - Math.sin(ang) * 1.05, Math.cos(ang) * 1.05 + .55, CB.z);
-    const st = this.dice.map((m, i) => {
-      const qF = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(...this.NORM[vals[i]]), up);
-      qF.premultiply(new THREE.Quaternion().setFromAxisAngle(up, (Math.random() - .5) * 1.1));
-      const p1 = new THREE.Vector3(-1.5 + i * 1.25 + (Math.random() - .5) * .5, .36, 1.95 + (i ? .45 : -.45) + (Math.random() - .5) * .35);
-      const p0 = mouth.clone().add(new THREE.Vector3(0, 0, (i - .5) * .25)), dir = p1.clone().sub(p0).setY(0).normalize();
-      const axis = new THREE.Vector3().crossVectors(up, dir).add(new THREE.Vector3((Math.random() - .5) * .5, (Math.random() - .5) * .5, (Math.random() - .5) * .5)).normalize();
-      m.visible = false; m.position.copy(p0);
-      return { m, qF, p0, p1, axis, spin: (quick ? 9 : 12) + Math.random() * 4, lag: i * 70 * sc, wob: Math.random() * 6 };
+    const sc = quick ? .55 : 1, T_SHAKE = 1250 * sc, T_TIP = 1650 * sc, T_REL = 1480 * sc, ang = 1.95;
+    const sim = this.simulate(quick), SP = quick ? 1.2 : .85, simMs = sim.frames.length / sim.fps * 1000 / SP, dur = T_REL + simMs;
+    const up = new THREE.Vector3(0, 1, 0), tk = ++this.token, t0 = performance.now(), cup = this.cup, CB = this.CB;
+    // son duruşta üstte kalan yüz → istenen sayıya eşle
+    const last = sim.frames[sim.frames.length - 1], qf = new THREE.Quaternion(), corr = this.dice.map((m, i) => {
+      qf.set(...last[i].slice(3)); let best = 1, bd = -9;
+      for (const v of [1, 2, 3, 4, 5, 6]) { const d = new THREE.Vector3(...this.NORM[v]).applyQuaternion(qf).y; if (d > bd) { bd = d; best = v; } }
+      return { c: new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(...this.NORM[vals[i]]), new THREE.Vector3(...this.NORM[best])), flat: bd };
     });
+    this.dice.forEach(m => { m.visible = false; });
     cup.visible = true; cup.position.copy(CB); cup.rotation.set(0, 0, 0); this.cupM.opacity = this.bandM.opacity = 1;
-    let landed = false;
+    let landed = false, hi = 0; const q = new THREE.Quaternion();
     const frame = () => {
       if (tk !== this.token) return;
       const el = performance.now() - t0;
-      // kupa: salla → devir → kalkıp kaybol
       if (el < T_SHAKE) { const a = Math.min(1, el / 200); cup.position.set(CB.x + Math.sin(el * .045) * .12 * a, Math.abs(Math.sin(el * .03)) * .18 * a + .02, CB.z + Math.cos(el * .037) * .08 * a); cup.rotation.set(Math.sin(el * .05) * .12 * a, 0, Math.sin(el * .041) * .16 * a); }
       else if (el < T_TIP) { const k = (el - T_SHAKE) / (T_TIP - T_SHAKE), e = k * k * (3 - 2 * k); cup.position.set(CB.x, .02 + e * .55, CB.z); cup.rotation.set(0, 0, e * ang); }
-      else { const k = Math.min(1, (el - T_TIP) / (700 * sc)); cup.position.set(CB.x + k * 1.2, .57 + k * 1.6, CB.z - k * .4); cup.rotation.set(0, 0, ang - k * .8); this.cupM.opacity = this.bandM.opacity = 1 - k; cup.visible = k < 1; }
-      for (const s of st) {
-        const u = Math.max(0, Math.min(1, (el - T_REL - s.lag) / (dur - T_REL - s.lag)));
-        if (el < T_REL + s.lag) continue; s.m.visible = true;
-        const e = 1 - Math.pow(1 - u, 2.2); s.m.position.lerpVectors(s.p0, s.p1, e);
-        s.m.position.z += Math.sin(u * 8 + s.wob) * .12 * (1 - u);
-        let y;
-        if (u < .12) { const f = u / .12; y = s.p0.y + (.36 - s.p0.y) * f * f; }
-        else { const v = (u - .12) / .88; y = .36 + .32 * Math.exp(-5.5 * v) * Math.abs(Math.sin(Math.PI * 6 * v / (1 + v * 2.2))); }
-        s.m.position.y = y;
-        s.m.quaternion.copy(new THREE.Quaternion().setFromAxisAngle(s.axis, Math.pow(1 - u, 2) * s.spin).multiply(s.qF));
+      else if (el < dur) { const k = Math.min(1, (el - T_TIP) / (700 * sc)); cup.position.set(CB.x + k * 1.2, .57 + k * 1.6, CB.z - k * .4); cup.rotation.set(0, 0, ang - k * .8); this.cupM.opacity = this.bandM.opacity = 1 - k; cup.visible = k < 1; }
+      if (el >= T_REL) {
+        const st = Math.min((el - T_REL) / 1000 * SP, (sim.frames.length - 1) / sim.fps), fi = st * sim.fps, f0 = Math.floor(fi), f1 = Math.min(f0 + 1, sim.frames.length - 1), u = fi - f0;
+        this.dice.forEach((m, i) => {
+          const A = sim.frames[f0][i], Bf = sim.frames[f1][i]; m.visible = true;
+          m.position.set(A[0] + (Bf[0] - A[0]) * u, A[1] + (Bf[1] - A[1]) * u, A[2] + (Bf[2] - A[2]) * u);
+          q.set(A[3], A[4], A[5], A[6]).slerp(qf.set(Bf[3], Bf[4], Bf[5], Bf[6]), u); m.quaternion.copy(q).multiply(corr[i].c);
+        });
+        while (hi < sim.hits.length && sim.hits[hi].t <= st) { if (this.onHit) this.onHit(sim.hits[hi].v, sim.hits[hi].wall); hi++; }
       }
-      // zarlar durunca kupa yerine geri gelir
       if (el > dur) { const k = Math.min(1, (el - dur) / 450); cup.visible = true; cup.position.copy(CB); cup.rotation.set(0, 0, 0); this.cupM.opacity = this.bandM.opacity = k; }
       this.render();
       if (el < dur + 450) requestAnimationFrame(frame); else this.rolling = false;
