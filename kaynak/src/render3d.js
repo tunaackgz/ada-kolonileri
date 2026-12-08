@@ -1066,6 +1066,16 @@ class Board3D {
     for (const e of hl.moveFrom || []) { const E = this.board.edges[e], a = this.vpos(E.v1), b = this.vpos(E.v2), r = -Math.atan2(b.z - a.z, b.x - a.x), c = a.clone().add(b).multiplyScalar(.5); const m = new THREE.Mesh(G.mkE, movM); m.scale.set(1.1, 3, 2.4); m.position.copy(c).setY(.14); m.rotation.y = r; this.hlG.add(m); addHit(G.hitE, c.clone().setY(.12), r, 'm', e, m); }
     for (const t of hl.tiles || []) { const T = this.board.tiles[t]; const m = new THREE.Mesh(G.mkT, T.terrain === 'sea' ? cached('hlsea', () => new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .25, depthWrite: false })) : mk('t')); m.position.set(T.x, T.terrain === 'sea' ? .07 : TOP + .05, T.y); this.hlG.add(m); m.userData = { kind: 't', id: t, vis: m, baseMat: m.material }; this.hits.push(m); }
   }
+  // İşçinin gece gideceği ev: en yakın köy/şehir; yoksa arazinin en yakın köşesi
+  homeFor(w) {
+    let best = null, bd = 2.4;
+    const B = this.lastV && this.lastV.board;
+    if (B) for (const v of B.vertices) { if (!v.building) continue; const d = Math.hypot(v.x - w.x, v.y - w.z); if (d < bd) { bd = d; best = v; } }
+    if (!best && w.tile) for (const vi of w.tile.verts) { const v = this.board.vertices[vi], d = Math.hypot(v.x - w.x, v.y - w.z); if (!best || d < bd) { bd = d; best = v; } }
+    if (!best) return { x: w.x, z: w.z };
+    const d = Math.max(.001, Math.hypot(w.x - best.x, w.z - best.y));
+    return { x: best.x + (w.x - best.x) / d * .07, z: best.y + (w.z - best.y) / d * .07 };
+  }
   animateLife(t, dt) {
     const M = this._m || (this._m = { m: new THREE.Matrix4(), a: new THREE.Matrix4(), r: new THREE.Matrix4(), q: new THREE.Quaternion(), e: new THREE.Euler(), p: new THREE.Vector3(), s: new THREE.Vector3(), sh: new THREE.Matrix4().makeTranslation(0, .092, .023) });
     const compose = (x, y, z, ry, sc) => { M.p.set(x, y, z); M.q.setFromEuler(M.e.set(0, ry, 0)); M.s.set(sc, sc, sc); return M.m.compose(M.p, M.q, M.s); };
@@ -1101,12 +1111,25 @@ class Board3D {
         else if (w.anim === 'hammer') rz = c < .6 ? .5 + 1.3 * (c / .6) : c < .7 ? 1.8 - 1.4 * ((c - .6) / .1) : .4;
         else if (w.anim === 'scythe') { rz = 1.05; yaw = Math.sin(c * 6.283) * .95; }
       }
-      const base = compose(x, y + this.hAt(w.tile, x, z), z, ry, w.s); w.bm.setMatrixAt(w.bi, base);
+      // Gece: işçiler en yakın eve yürüyüp içeri girer, sabah işlerine döner
+      const want = this.night > .35 + ((w.ph * 7.3) % 1) * .15 ? 1 : 0; let sc = w.s;
+      if (want || w.out) {
+        if (!w.home) w.home = this.homeFor(w);
+        const hx = w.home.x, hz = w.home.z, L = Math.max(.3, Math.hypot(hx - x, hz - z));
+        w.out = Math.max(0, Math.min(1, (w.out || 0) + (want ? 1 : -1) * dt * .1 / L));
+        if (w.out > 0 && w.out < 1) {
+          const e = w.out, fx = x, fz = z; x = fx + (hx - fx) * e; z = fz + (hz - fz) * e;
+          ry = want ? -Math.atan2(hz - fz, hx - fx) : -Math.atan2(fz - hz, fx - hx); y = TOP + Math.abs(Math.sin(t * 9 + w.ph)) * .007; rz = .25; yaw = 0;
+          if (e > .92) sc *= Math.max(.01, (1 - e) / .08);   // kapıdan içeri
+        } else if (w.out >= 1) sc = 0.0001;
+        if (!w.out && !want) w.home = null;
+      }
+      const base = compose(x, y + this.hAt(w.tile, x, z), z, ry, sc); w.bm.setMatrixAt(w.bi, base);
       if (w.am) { if (!M.rz) M.rz = new THREE.Matrix4(); M.a.copy(base).multiply(M.sh).multiply(M.r.makeRotationY(yaw)).multiply(M.rz.makeRotationZ(rz)); w.am.setMatrixAt(w.ai, M.a); }
     }
     for (const m of this.wMeshes) m.instanceMatrix.needsUpdate = true; for (const m of touched) m.instanceMatrix.needsUpdate = true;
     // maden vagonu
-    for (const c of this.carts) { if (!c.g) continue; const u = (Math.sin(t * .45 + c.ph) + 1) / 2; const cx = c.a.x + (c.b.x - c.a.x) * u, cz = c.a.z + (c.b.z - c.a.z) * u; c.g.position.set(cx, TOP + .004 + this.hAt(c.tile, cx, cz), cz); c.g.rotation.y = c.ry; }
+    for (const c of this.carts) { if (!c.g) continue; c.tt = (c.tt || 0) + dt * Math.max(0, 1 - this.night * 1.6); const u = (Math.sin(c.tt * .45 + c.ph) + 1) / 2; const cx = c.a.x + (c.b.x - c.a.x) * u, cz = c.a.z + (c.b.z - c.a.z) * u; c.g.position.set(cx, TOP + .004 + this.hAt(c.tile, cx, cz), cz); c.g.rotation.y = c.ry; }
     // fırın dumanı
     this.smokes = this.smokes.filter(sm => { if (sm.owner && !sm.owner.parent) { sm.sp.forEach(x => this.world.remove(x)); return false; } if (!sm.sp.length) { for (let i = 0; i < (sm.small ? 3 : 6); i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: G.smokeTex, transparent: true, depthWrite: false, opacity: 0 })); sp.scale.setScalar(.05); this.world.add(sp); sm.sp.push(sp); } } return true; });
     if (this.flames) { const f = 1 + Math.sin(t * 13) * .12 + Math.sin(t * 23.7) * .08; this.flames[0].scale.set(1, f, 1); this.flames[1].scale.set(.55, .55 * (2 - f), .55); this.flames[2].material.opacity = .4 + .15 * f + this.night * .3; if (this.fireLights) this.fireLights.forEach(l => { l.intensity = (1.4 + .4 * Math.sin(t * 17)) * (.3 + this.night); }); }

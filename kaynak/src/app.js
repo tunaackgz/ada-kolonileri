@@ -67,13 +67,14 @@ const sfx = (() => {
     const g = ctx.createGain(); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + .12); g.gain.exponentialRampToValueAtTime(.0001, t + .32); s.connect(f).connect(g).connect(master); s.start(t, Math.random() * .5); s.stop(t + .35);
   }
   function cricket(v) { const t = ctx.currentTime, f = 4100 + Math.random() * 600, n = 3 + Math.floor(Math.random() * 3); for (let i = 0; i < n; i++) tone(t + i * .055, f, .035, v, 'sine'); }
-  const EV = [['pasture', .3, baa, .1, 1], ['forest', .55, bird, .035, 0], ['forest', .45, chop, .3, 1], ['mountains', .6, clink, .05, 1], ['hills', .8, hammer, .25, 1], ['fields', .45, swish, .12, 1]];
+  // 5. alan: gece ne kadar susar (iş sesleri gece tamamen kesilir; işçiler evde)
+  const EV = [['pasture', .3, baa, .1, .6], ['forest', .55, bird, .035, .95], ['forest', .45, chop, .3, 1], ['mountains', .6, clink, .05, 1], ['hills', .8, hammer, .25, 1], ['fields', .45, swish, .12, 1]];
   const zf = z => { const k = Math.max(0, Math.min(1, (z - .3) / .3)); return k * k * (3 - 2 * k); };   // yakınlaşma eşiği
   function events() {
     if (!amb || !amb.mix || muted || ctx.state !== 'running') return; const z = zf(amb.mix.zoom), nt = amb.mix.night || 0;
     if (z < .05) return;   // uzaktayken yalnız deniz ve rüzgâr
     if (nt > .3 && Math.random() < .5 * nt * z) cricket((.015 + .025 * nt) * z);
-    for (const [k, rate, fn, vol, atNight] of EV) { const w = (amb.mix.w[k] || 0) * z * (atNight ? 1 - nt * .6 : 1 - nt * .95); if (w > .05 && Math.random() < rate * .28 * w) fn(Math.min(.5, vol * 1.8 * w)); }
+    for (const [k, rate, fn, vol, atNight] of EV) { const w = (amb.mix.w[k] || 0) * z * Math.max(0, 1 - nt * atNight * 1.15); if (w > .05 && Math.random() < rate * .28 * w) fn(Math.min(.5, vol * 1.8 * w)); }
   }
   return {
     unlock() { const c = ensure(); if (c && c.state === 'suspended') c.resume(); },
