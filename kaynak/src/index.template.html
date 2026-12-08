@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ada Kolonileri</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--glass:rgba(12,23,34,.84);--glass2:rgba(255,255,255,.08);--line:rgba(255,255,255,.15);--ink:#f5eedd;--muted:#a8b3bc;--gold:#f3c14b;--gold2:#d8961c;--red:#e65b4f;--ok:#58c27d}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#a9cbe0;color:var(--ink);font:15px/1.4 Nunito,system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;cursor:pointer}
+button:disabled{cursor:not-allowed;opacity:.38}
+input{font:inherit}
+.hidden{display:none!important}
+#stage{position:fixed;inset:0;touch-action:none}
+#boot{position:fixed;inset:0;display:grid;place-items:center;background:linear-gradient(#6fa9d6,#e9eff0);color:#16384f;font:600 22px Fredoka,sans-serif;z-index:90;text-align:center;padding:20px}
+.b{border:1px solid var(--line);background:var(--glass2);border-radius:10px;padding:8px 13px;min-height:40px;font-weight:700}
+.b:hover:not(:disabled){border-color:var(--gold)}
+.b.primary{background:linear-gradient(#f7cf62,#dc9d22);color:#2a1c05;border-color:#f7d47a}
+.b.primary:hover:not(:disabled){filter:brightness(1.07)}
+.b.ghost{background:transparent}
+.b.sm{min-height:32px;padding:4px 10px;font-size:13px}
+.b.big{min-height:50px;font-size:17px;width:100%}
+h1,h2,h3{font-family:Fredoka,sans-serif;font-weight:600;margin:0}
+.small{font-size:13px;color:var(--muted)}
+.muted{color:var(--muted)}
+.warn{color:#ffb4a8;font-style:normal}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* Ana menü */
+#menu{position:fixed;inset:0;display:grid;place-items:center;padding:16px;z-index:20;pointer-events:none}
+.mcard{pointer-events:auto;width:min(430px,100%);background:var(--glass);backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:22px;padding:24px 24px 20px;box-shadow:0 20px 60px rgba(0,0,0,.35);display:flex;flex-direction:column;gap:12px}
+.mcard h1{font-size:44px;line-height:1;color:#fff;text-shadow:0 3px 0 rgba(0,0,0,.25)}
+.mcard .tag{margin:0;color:#d6dde2}
+.mcard label{display:flex;flex-direction:column;gap:5px;font-weight:700;font-size:13px;color:var(--muted)}
+.inp{background:rgba(255,255,255,.1);border:1px solid var(--line);border-radius:10px;padding:10px 12px;color:#fff;font-size:17px;min-height:46px;outline:none}
+.inp:focus{border-color:var(--gold)}
+.joinrow{display:grid;grid-template-columns:120px 1fr;gap:8px}
+#inCode{text-transform:uppercase;letter-spacing:4px;text-align:center;font-family:Fredoka,sans-serif;font-size:20px}
+.gold{background:linear-gradient(#5fd08a,#2f9a59);color:#062312;border-color:#8be3ab}
+.gold small{display:block;font-weight:600;font-size:12px;opacity:.85}
+
+/* Lobi */
+#lobby{position:fixed;top:0;right:0;bottom:0;width:min(460px,100%);z-index:20;padding:12px}
+.lpanel{height:100%;overflow:auto;background:var(--glass);backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:20px;padding:18px;display:flex;flex-direction:column;gap:10px}
+.lhead{display:flex;align-items:center;gap:10px}.lhead h2{flex:1;font-size:26px}
+.lpanel h3{font-size:15px;color:var(--muted);margin-top:6px}
+.codebox{display:flex;align-items:center;gap:12px;background:rgba(243,193,75,.12);border:1px solid rgba(243,193,75,.45);border-radius:14px;padding:10px 14px}
+.codebox div{flex:1;display:flex;flex-direction:column}.codebox span{font-size:12px;color:var(--muted);font-weight:700}
+.codebox b{font:700 38px/1 Fredoka,sans-serif;letter-spacing:6px;color:var(--gold)}
+.seg{display:flex;gap:5px;flex-wrap:wrap}
+.seg button{border:1px solid var(--line);background:var(--glass2);border-radius:9px;min-width:42px;min-height:38px;font-weight:800}
+.seg button.sel{background:var(--gold);color:#2a1c05;border-color:var(--gold)}
+.seats{display:flex;flex-direction:column;gap:5px}
+.seat{display:flex;align-items:center;gap:9px;background:var(--glass2);border-radius:10px;padding:6px 9px;min-height:44px}
+.seat .sn{flex:1;font-weight:700}.seat em{font-style:normal;font-size:12px;color:var(--muted);font-weight:600}
+.sw{width:18px;height:18px;border-radius:6px;background:var(--c);border:2px solid rgba(0,0,0,.4);flex:none;box-shadow:inset 0 -4px 0 rgba(0,0,0,.2)}
+.swb{padding:0;cursor:pointer;width:24px;height:24px}.swb:disabled{cursor:default;opacity:1}
+.pal{display:flex;flex-wrap:wrap;gap:6px;padding:6px 8px 10px 36px}
+.psw{width:30px;height:30px;border-radius:8px;background:var(--c);border:2px solid rgba(0,0,0,.45);cursor:pointer;position:relative}
+.psw.sel{outline:3px solid var(--gold);outline-offset:1px}.psw.used::after{content:'';position:absolute;inset:9px;border-radius:50%;background:rgba(0,0,0,.35)}
+.maps{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.mapc{text-align:left;border:2px solid var(--line);background:var(--glass2);border-radius:12px;padding:9px 10px;display:flex;flex-direction:column;gap:2px}
+.mapc b{font-family:Fredoka,sans-serif;font-weight:600;font-size:16px}.mapc span{font-size:12px;color:var(--muted)}
+.mapc.sel{border-color:var(--gold);background:rgba(243,193,75,.14)}
+.mapc:disabled{opacity:.75;cursor:default}
+.lrow{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div id="boot">Ada hazırlanıyor…</div>
+
+<div id="menu" class="hidden"><div class="mcard">
+  <h1>Ada Kolonileri</h1>
+  <p class="tag">Kaynak topla, yol döşe, köyünü şehre çevir. Arkadaşlarınla internetten ya da botlara karşı oyna.</p>
+  <label>Adın<input class="inp" id="inName" maxlength="16" placeholder="ör. Tunahan" autocomplete="off"></label>
+  <div id="resumeBox"></div>
+  <button class="b big primary" id="btnHost">Oyun kur (online)</button>
+  <div class="joinrow"><input class="inp" id="inCode" maxlength="5" placeholder="KOD" autocomplete="off"><button class="b big" id="btnJoin">Oyuna katıl</button></div>
+  <button class="b big ghost" id="btnSolo">Tek başına oyna (botlarla)</button>
+  <div id="menuGfx" class="mgfx"></div>
+  <p class="small" id="menuNote"></p>
+</div></div>
+<div id="photobar" class="hidden"><div id="photoDays"></div><span>🌅</span><input type="range" id="photoTime" min="0" max="1000" step="1"><span>🌙</span><button class="b" id="photoExit">Çık (Esc)</button></div>
+
+<div id="lobby" class="hidden"><div class="lpanel" id="lpanel"></div></div>
+
+<style>
+#hud{position:fixed;inset:0;pointer-events:none;z-index:10}
+#actions.hold{pointer-events:none;filter:grayscale(.7) brightness(.8)}
+body.photo #hud,body.photo #toast,body.photo #dice3d{display:none!important}
+#photobar{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:40;display:flex;gap:10px;align-items:center;background:rgba(18,22,30,.72);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.15);border-radius:14px;padding:8px 14px;color:#fff;font-weight:700}
+#photobar input{width:220px;accent-color:#f3c14b}
+#photobar .seg button{min-height:32px;color:inherit}
+.mgfx{margin:10px 0 2px}.mgfx .lbl{margin-bottom:5px}
+#hud>*{pointer-events:auto}
+.gl{background:var(--glass);backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+#topbar{position:absolute;top:10px;left:10px;right:10px;display:flex;align-items:center;gap:10px;pointer-events:none}
+#topbar>*{pointer-events:auto}
+.brand{font:600 18px Fredoka,sans-serif;padding:8px 14px;display:flex;gap:10px;align-items:center;white-space:nowrap}
+.chip{font:700 13px Nunito,sans-serif;background:rgba(243,193,75,.18);color:var(--gold);border:1px solid rgba(243,193,75,.5);border-radius:8px;padding:2px 8px;letter-spacing:2px}
+#hint{flex:1;text-align:center;font-weight:800;font-size:16px;padding:9px 16px;margin:0 auto;max-width:620px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#hint.mine{background:linear-gradient(rgba(243,193,75,.95),rgba(216,150,28,.95));color:#2a1c05;border-color:#f7d47a}
+.tbtns{display:flex;gap:6px}
+#players{position:absolute;top:66px;right:10px;width:262px;display:flex;flex-direction:column;gap:5px;max-height:calc(100vh - 250px);overflow:auto;padding:2px}
+.pc{background:var(--glass);backdrop-filter:blur(10px);border:2px solid transparent;border-radius:12px;padding:6px 9px;box-shadow:0 4px 14px rgba(0,0,0,.2)}
+.pc.cur{border-color:var(--c);box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 35%,transparent),0 4px 14px rgba(0,0,0,.2)}
+.pc1{display:flex;align-items:center;gap:7px}.pc1 b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:800}
+.pc1 i{font-style:normal;font-size:13px}
+.pc .vp{margin-left:auto;font:700 21px Fredoka,sans-serif;color:#fff;background:rgba(255,255,255,.1);border-radius:8px;padding:0 8px;min-width:34px;text-align:center}
+.pc.me .vp{background:var(--gold);color:#2a1c05}
+.pc2{display:flex;gap:8px;font-size:12.5px;color:var(--muted);margin-top:2px;flex-wrap:wrap;align-items:center}
+.bd{background:var(--gold);color:#2a1c05;border-radius:5px;padding:0 5px;font-weight:800;font-size:11px}
+.pc .b{margin-top:5px;width:100%}
+.goal{font-size:12px;color:var(--muted);text-align:right;padding:2px 6px;text-shadow:0 1px 2px rgba(0,0,0,.6)}
+#leftcol{position:absolute;top:66px;left:10px;width:300px;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+#leftcol>*{pointer-events:auto}
+#dicebox{display:flex;align-items:center;gap:10px;padding:8px 12px}
+.die{width:44px;height:44px;border-radius:10px;background:#fffdf6;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);padding:6px;box-shadow:0 4px 0 #b9ad90,0 6px 12px rgba(0,0,0,.3)}
+.die i{width:8px;height:8px;border-radius:50%;background:#2b241b;place-self:center;visibility:hidden}.die i.on{visibility:visible}
+.die.red{background:#d8473c;box-shadow:0 4px 0 #8f2a22,0 6px 12px rgba(0,0,0,.3)}.die.red i{background:#fff}
+.die.roll{animation:roll .55s ease-out}
+@keyframes roll{0%{transform:rotate(0) translateY(-14px)}40%{transform:rotate(200deg) translateY(4px)}70%{transform:rotate(330deg)}100%{transform:rotate(360deg)}}
+.dsum{font:700 30px Fredoka,sans-serif}.dnote{font-size:12px;color:var(--muted)}
+#logbox{display:flex;flex-direction:column;overflow:hidden}
+.ltabs{display:flex;border-bottom:1px solid var(--line)}
+.ltabs button{flex:1;background:none;border:0;padding:8px;font-weight:800;color:var(--muted);min-height:38px}
+.ltabs button.sel{color:var(--gold);box-shadow:inset 0 -2px 0 var(--gold)}
+.ltabs #logToggle{flex:0 0 40px}
+#chatDot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--red);margin-left:5px;vertical-align:middle}
+#logList{height:230px;overflow:auto;padding:8px 10px;font-size:13px;display:flex;flex-direction:column;gap:3px}
+.dh{background:rgba(255,255,255,.05);border-radius:9px;padding:6px 8px;margin-bottom:5px;display:flex;flex-direction:column;gap:3px}.dh.mine{box-shadow:inset 3px 0 0 var(--gold)}
+.ds{font:700 18px Fredoka,sans-serif;color:var(--gold);margin-right:4px}.dg{display:inline-flex;gap:3px;align-items:center;margin-right:8px;white-space:nowrap}.dg.me{background:rgba(243,193,75,.18);border-radius:6px;padding:0 4px}
+#dicebox{cursor:pointer}
+#dicebox.tray{display:block;position:relative;padding:0;aspect-ratio:1.62;overflow:hidden}
+#dsumov{position:absolute;left:9px;top:7px;z-index:2;display:flex;align-items:baseline;gap:6px;background:rgba(18,22,30,.78);border-radius:9px;padding:1px 9px 2px;pointer-events:none}
+#dsumov b{font:700 22px Fredoka,sans-serif;color:#fff}#dsumov small{font-size:11.5px;color:var(--muted);font-weight:700}
+#logList .tn{margin-top:5px;font-weight:800;color:var(--muted)}
+.pn{color:var(--c);font-weight:800;text-shadow:0 1px 1px rgba(0,0,0,.5)}
+#chatForm{display:flex;gap:6px;padding:8px;border-top:1px solid var(--line)}
+#chatForm input{flex:1;background:rgba(255,255,255,.1);border:1px solid var(--line);border-radius:9px;color:#fff;padding:7px 10px;font-size:16px;outline:none}
+#logbox.closed #logList,#logbox.closed #chatForm{display:none}
+#bottom{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);display:flex;gap:10px;align-items:flex-end;max-width:calc(100vw - 20px)}
+#hand{display:flex;gap:6px;padding:8px}
+.rc{position:relative;width:64px;height:88px;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:4px;border:2px solid rgba(255,255,255,.35);box-shadow:inset 0 -18px 30px rgba(0,0,0,.25),0 3px 8px rgba(0,0,0,.3);transition:transform .15s}
+.rc img{width:58px;height:58px;position:absolute;top:2px;filter:drop-shadow(0 3px 3px rgba(0,0,0,.35))}
+.rc .emo{position:absolute;top:10px;font-size:32px}
+.rc b{position:absolute;top:-8px;right:-8px;background:#fff;color:#1b1b1b;border-radius:999px;min-width:26px;height:26px;display:grid;place-items:center;font:700 16px Fredoka,sans-serif;box-shadow:0 2px 6px rgba(0,0,0,.35)}
+.rc small{font-size:11px;font-weight:800;text-shadow:0 1px 2px rgba(0,0,0,.7)}
+.rc i{font-style:normal;font-size:10px;font-weight:800;opacity:.8}
+.rc.zero{filter:saturate(.25) brightness(.75)}.rc.zero b{background:#888;color:#eee}
+.r-wood{background:linear-gradient(#5f8e43,#2e5222)}.r-brick{background:linear-gradient(#c8653a,#7b3217)}.r-wool{background:linear-gradient(#b9db8e,#6a9842)}.r-grain{background:linear-gradient(#f0d06b,#b78a1f)}.r-ore{background:linear-gradient(#9ea5b5,#555c6a)}
+#devs{display:flex;flex-direction:column;gap:4px;padding:8px;max-width:210px}
+#devs:empty{display:none}
+.dv{display:flex;align-items:center;gap:6px;background:var(--glass2);border-radius:9px;padding:4px 6px 4px 9px;font-size:13px;font-weight:800}
+.dv span{flex:1;white-space:nowrap}.dv small{color:var(--muted);font-weight:600}
+#actions{display:grid;grid-template-columns:repeat(4,auto);gap:6px;padding:8px}
+.ab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:74px;min-height:56px;border:1px solid var(--line);background:var(--glass2);border-radius:11px;padding:5px 8px;font-weight:800;font-size:13.5px}
+.ab .cost{display:flex;gap:1px}.ab .cost img{width:17px;height:17px}.ab .cost .emo{font-size:12px}
+.ab:hover:not(:disabled){border-color:var(--gold)}
+.ab.on{background:var(--gold);color:#2a1c05}
+.ab.roll{grid-row:span 2;background:linear-gradient(#f7cf62,#dc9d22);color:#2a1c05;font-size:16px;border-color:#f7d47a}
+.ab.end{background:rgba(88,194,125,.2);border-color:rgba(88,194,125,.6)}
+#offerbox{position:absolute;left:50%;bottom:130px;transform:translateX(-50%);width:min(440px,calc(100vw - 20px));padding:12px 14px}
+#offerbox:empty{display:none}
+.ofr{display:flex;align-items:center;gap:8px;margin-top:6px}.ofr span{flex:1}
+.ofh{font-weight:800}
+.ofres{display:inline-flex;gap:3px;align-items:center;vertical-align:middle}.ofres img{width:22px;height:22px}
+#camhint{position:absolute;left:12px;bottom:12px;font-size:12px;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.7);pointer-events:none}
+@media (max-width:1100px){#leftcol{width:250px}#players{width:225px}}
+@media (max-width:860px){
+  #players{top:auto;bottom:auto;position:absolute;top:60px;left:10px;right:10px;width:auto;flex-direction:row;overflow-x:auto;max-height:none}
+  .pc{min-width:150px}
+  #leftcol{top:160px;bottom:auto;left:10px;width:190px;flex-direction:column;display:flex}
+  #leftcol #logbox{display:none}
+  #bottom{left:6px;right:6px;transform:none;bottom:6px;flex-wrap:wrap;justify-content:center}
+  #hand{gap:4px;padding:6px}.rc{width:52px;height:74px}.rc img{width:46px;height:46px}
+  #actions{grid-template-columns:repeat(4,1fr)}.ab{min-width:0}
+  #devs{max-width:none;flex-direction:row;flex-wrap:wrap}
+  .brand{display:none}#hint{font-size:14px}
+  #camhint{display:none}
+  #offerbox{bottom:auto;top:150px}
+  #hud.logopen #leftcol{display:flex;position:absolute;top:150px;bottom:auto;left:10px;right:10px}
+  #hud.logopen #leftcol{width:auto}#hud.logopen #dicebox{display:none}#hud.logopen #logbox{display:flex;flex:1}
+}
+</style>
+<div id="hud" class="hidden">
+  <div id="topbar"><div class="brand gl">Ada Kolonileri<span class="chip" id="codeChip"></span></div><div id="hint" class="gl"></div><div class="tbtns"><button class="b gl" id="btnLog" title="Olaylar ve sohbet">💬</button><button class="b gl" id="btnSnd" title="Ses">🔊</button><button class="b gl" id="btnCam" title="Kamerayı sıfırla">🎯</button><button class="b gl" id="btnPhoto" title="Fotoğraf modu">📷</button><button class="b gl" id="btnMenu">Menü</button></div></div>
+  <div id="players"></div>
+  <div id="leftcol">
+    <div id="dicebox" class="gl"></div>
+    <div id="logbox" class="gl"><div class="ltabs"><button data-tab="log" class="sel">Olaylar</button><button data-tab="chat">Sohbet<span id="chatDot" class="hidden"></span></button><button data-tab="dice">Zarlar</button><button id="logToggle" title="Küçült">▾</button></div><div id="logList"></div><form id="chatForm" class="hidden"><input id="chatIn" maxlength="200" placeholder="Mesaj yaz…" autocomplete="off"><button class="b sm">Gönder</button></form></div>
+  </div>
+  <div id="offerbox" class="gl"></div>
+  <div id="bottom"><div id="hand" class="gl"></div><div id="devs" class="gl"></div><div id="actions" class="gl"></div></div>
+  <div id="camhint">Sürükle: döndür · Sağ tık / iki parmak: kaydır · Tekerlek: yakınlaş</div>
+</div>
+
+<style>
+#modal{position:fixed;inset:0;background:rgba(6,14,22,.5);display:flex;align-items:center;justify-content:center;z-index:60;padding:14px}
+.mbox{background:var(--glass);backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:18px;padding:16px 18px;width:min(500px,100%);max-height:92vh;overflow:auto;box-shadow:0 24px 70px rgba(0,0,0,.45)}
+.mbox h2{font-size:23px;margin-bottom:4px}
+.mhead{display:flex;align-items:center;gap:8px}.mhead h2{flex:1}
+.x{background:none;border:0;font-size:20px;min-width:40px;min-height:40px;color:var(--muted)}
+.tabs{display:flex;gap:6px;margin:8px 0 10px}
+.tabs button{flex:1;border:1px solid var(--line);background:var(--glass2);border-radius:10px;padding:8px;font-weight:800;min-height:40px}
+.tabs button.sel{background:var(--gold);color:#2a1c05;border-color:var(--gold)}
+.lbl{font-weight:800;margin:10px 0 6px;font-size:13px;color:var(--muted)}
+.rrow{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.rb{border:2px solid var(--line);background:var(--glass2);border-radius:11px;padding:5px 2px;display:flex;flex-direction:column;align-items:center;min-height:72px;font-weight:800;font-size:12px}
+.rb img{width:40px;height:40px}.rb .emo{font-size:26px}
+.rb small{color:var(--muted);font-weight:700;font-size:11px}
+.rb.sel{border-color:var(--gold);background:rgba(243,193,75,.18)}
+.steps{display:flex;flex-direction:column;gap:5px}
+.st{display:grid;grid-template-columns:34px 1fr auto 40px 30px 40px;align-items:center;gap:6px;background:var(--glass2);border-radius:10px;padding:4px 8px}
+.st img{width:30px;height:30px}.st .emo{font-size:20px}
+.st b{text-align:center;font:700 19px Fredoka,sans-serif}
+.st button{min-height:38px;border:1px solid var(--line);background:rgba(255,255,255,.08);border-radius:9px;font-weight:800;font-size:18px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.two .st{grid-template-columns:28px 1fr 34px 24px 34px;padding:3px 6px}
+.mbtn{margin-top:12px;width:100%}
+.msg{margin:10px 0 0;font-weight:800}
+.choices{display:flex;flex-direction:column;gap:7px;margin-top:8px}
+.choice{text-align:left;border:2px solid var(--line);background:var(--glass2);border-radius:11px;padding:11px;font-weight:800;min-height:46px}
+.choice:hover{border-color:var(--gold)}
+.rules li{margin-bottom:6px}
+.score{width:100%;border-collapse:collapse;margin-top:8px}.score td{padding:7px 4px;border-bottom:1px solid var(--line)}.score td:last-child{text-align:right;font-weight:800;white-space:nowrap}
+#toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:80;display:flex;flex-direction:column;gap:6px;align-items:center;pointer-events:none;width:min(520px,calc(100vw - 20px))}
+.tst{background:rgba(12,23,34,.92);border:1px solid var(--line);border-radius:12px;padding:9px 14px;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.3);animation:tin .25s ease-out}
+@keyframes tin{from{opacity:0;transform:translateY(-8px)}}
+</style>
+<div id="modal" class="hidden"><div class="mbox" id="mbox"></div></div>
+<div id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>/*ENGINE*/</script>
+<script>/*BOTS*/</script>
+<script>/*NET*/</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { HorizontalTiltShiftShader } from 'three/addons/shaders/HorizontalTiltShiftShader.js';
+import { VerticalTiltShiftShader } from 'three/addons/shaders/VerticalTiltShiftShader.js';
+import { Sky } from 'three/addons/objects/Sky.js';
+/*RENDER3D*/
+/*APP*/
+</script>
+<script>
+setTimeout(function(){ if(!window.__appStarted){ var b=document.getElementById('boot'); if(b) b.innerHTML='3D kütüphanesi yüklenemedi.<br><small style="font-size:15px">İnternet bağlantını kontrol edip sayfayı yenile. (Dosyayı çift tıklayarak açtıysan da çalışması gerekir; sorun sürerse farklı bir tarayıcı dene.)</small>'; } }, 15000);
+</script>
+</body>
+</html>
